@@ -434,7 +434,8 @@
     stopTimer();
 
     const result = window.SheepScorer.evaluateDrawing(state.refCanvas, dom.drawCanvas, {
-      usedGuide: false
+      usedGuide: false,
+      isEmoji: Boolean(state.currentLang.isEmoji)
     });
 
     if (result.empty) {
@@ -535,7 +536,7 @@
     }
     try {
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(state.currentLang.word);
+      const utter = new SpeechSynthesisUtterance(state.currentLang.speechText || state.currentLang.word);
       utter.lang = state.currentLang.speechLang || "en-US";
       utter.rate = 0.85;
       window.speechSynthesis.speak(utter);
