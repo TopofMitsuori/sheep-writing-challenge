@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f0e3">
+  <title>🐏 世界の羊 模写チャレンジ</title>
+  <meta name="description" content="世界のどこかの言語の「羊」の文字を見て、どれだけ上手に真似して書けるか挑戦するスマホ向けWebゲーム。結果を比較画像つきでXに共有できます。">
+  <meta property="og:title" content="🐏 世界の羊 模写チャレンジ">
+  <meta property="og:description" content="世界24言語の「羊」の文字を指で模写！採点と比較画像でXにシェアしよう。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://topofmitsuori.github.io/sheep-writing-challenge/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="🐏 世界の羊 模写チャレンジ">
+  <meta name="twitter:description" content="世界24言語の「羊」の文字をお手本に指で模写してスコアを競おう。">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans:wght@400;600&family=Shippori+Mincho:wght@600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Compact Mobile Header -->
+    <header class="site-header">
+      <div class="brand">
+        <span class="brand-emoji" aria-hidden="true">🐏</span>
+        <div class="brand-copy">
+          <h1 class="brand-title">世界の羊 模写チャレンジ</h1>
+          <p class="brand-sub">世界24言語の「羊」を指で真似しよう</p>
+        </div>
+      </div>
+
+      <nav class="header-actions" aria-label="メニュー">
+        <button type="button" id="btn-open-atlas" class="chip-nav" aria-label="言語図鑑を開く">
+          <span>図鑑</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Single-Column Mobile Game Stage -->
+    <main id="game-stage" class="game-stage">
+      <!-- Reference Prompt Card -->
+      <section class="card prompt-card" aria-labelledby="lang-name-ja">
+        <div class="prompt-head">
+          <div class="lang-identity">
+            <h2 id="lang-name-ja" class="lang-name">日本語</h2>
+            <span id="lang-reading-line" class="lang-reading-line">ひつじ / hitsuji</span>
+          </div>
+          <div class="meta-badges">
+            <span id="badge-dir" class="badge badge-rtl is-hidden">右から左</span>
+            <span id="best-record-pill" class="best-pill is-hidden">--</span>
+            <button type="button" id="btn-shuffle" class="shuffle-btn" title="別の言語にする" aria-label="別の言語にする">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+                <path d="M3 6h3.5l7 8H17M17 6h-3.5l-1.8 2M3 14h3.5l1.8-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M15 4l2 2-2 2M15 12l2 2-2 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span>変更</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="specimen-box">
+          <div id="font-loading-indicator" class="font-loading is-hidden">読み込み中...</div>
+          <div id="specimen-display" class="specimen-display" aria-label="お手本の文字">
+            <span id="specimen-text" class="specimen-text">羊</span>
+            <div id="sweep-overlay" class="sweep-overlay" aria-hidden="true"></div>
+          </div>
+        </div>
+
+        <div class="prompt-meta-row">
+          <div class="prompt-submeta">
+            <span id="badge-region">東アジア</span>
+            <span class="dot-sep" aria-hidden="true">/</span>
+            <span id="badge-script">漢字</span>
+          </div>
+          <div class="prompt-tools">
+            <button type="button" id="btn-speak" class="tool-mini" title="発音を聞く" aria-label="発音を聞く">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+                <path d="M4 8v4h3l4 3.5V4.5L7 8H4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                <path d="M14 7.5a3.8 3.8 0 010 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span>発音</span>
+            </button>
+            <button type="button" id="btn-sweep" class="tool-mini" title="書く向きを確認" aria-label="書く向きを確認">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+                <path d="M3 10h13M12 6l4 4-4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span id="btn-sweep-label">向き</span>
+            </button>
+            <button type="button" id="btn-zoom" class="tool-mini" title="拡大する" aria-label="拡大する">
+              <svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="5" stroke="currentColor" stroke-width="1.6"/>
+                <path d="M13 13l4 4M9 7v4M7 9h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span>拡大</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Minimal Thumb-Friendly Drawing Card -->
+      <section class="card draw-card" aria-label="模写キャンバス">
+        <div class="canvas-frame" id="canvas-frame">
+          <canvas id="guide-canvas" class="guide-canvas" width="960" height="480" aria-hidden="true"></canvas>
+          <canvas id="draw-canvas" class="draw-canvas" width="960" height="480" aria-label="ここに羊の文字を描きます"></canvas>
+          <div id="canvas-placeholder" class="canvas-placeholder" aria-hidden="true">
+            お手本を見ながら指で書いてみよう 🐏
+          </div>
+        </div>
+
+        <div class="canvas-status">
+          <span>画数 <strong id="stat-strokes">0</strong></span>
+          <span>時間 <strong id="stat-time">0.0s</strong></span>
+          <span id="stroke-hint-inline" class="hint-toggle-hint"></span>
+        </div>
+
+        <div class="draw-actions">
+          <button type="button" id="btn-undo" class="btn btn-secondary btn-compact" disabled>
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+              <path d="M5 8H12a4 4 0 010 8H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M8 5L4.5 8 8 11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>戻す</span>
+          </button>
+          <button type="button" id="btn-clear" class="btn btn-secondary btn-compact" disabled>
+            <svg viewBox="0 0 20 20" width="17" height="17" fill="none" aria-hidden="true">
+              <path d="M4 6h12M8 6V4h4v2M6 6l1 10h6l1-10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>消す</span>
+          </button>
+          <button type="button" id="btn-grade" class="btn btn-primary btn-grade" disabled>
+            <span>採点する</span>
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true">
+              <path d="M4.5 10.5l3.5 3.5 7.5-8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <p id="stroke-hint" class="stroke-hint"></p>
+      </section>
+    </main>
+
+    <!-- Result Panel -->
+    <section id="result-panel" class="card result-panel is-hidden" aria-live="polite">
+      <div class="result-top">
+        <div class="result-headline">
+          <div class="result-badges">
+            <span id="res-newbest-badge" class="badge badge-gold is-hidden">自己ベスト更新</span>
+          </div>
+          <h2 id="res-lang-title" class="res-lang-title">採点結果</h2>
+          <div class="res-score-row">
+            <span id="res-score" class="res-score">0.0</span>
+            <span class="res-score-unit">点</span>
+            <span id="res-verdict-title" class="res-verdict-title"></span>
+          </div>
+          <p id="res-comment" class="res-comment"></p>
+        </div>
+
+        <div class="hanko-wrap" aria-label="ランク判定">
+          <div id="hanko-stamp" class="hanko-stamp">
+            <span id="hanko-rank" class="hanko-rank">A</span>
+            <span class="hanko-sub">RANK</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="compare-section">
+        <div class="compare-tabs" role="tablist" aria-label="比較表示">
+          <button type="button" class="tab-btn is-active" data-tab="overlay" role="tab" aria-selected="true">重ね合わせ</button>
+          <button type="button" class="tab-btn" data-tab="side" role="tab" aria-selected="false">並べて比較</button>
+          <button type="button" class="tab-btn" data-tab="card" role="tab" aria-selected="false">共有カード</button>
+        </div>
+
+        <div id="tab-overlay" class="tab-panel">
+          <div class="overlay-stage">
+            <canvas id="overlay-preview" width="520" height="312"></canvas>
+          </div>
+          <div class="legend-row">
+            <span class="legend-item"><i class="swatch swatch-hit"></i>一致</span>
+            <span class="legend-item"><i class="swatch swatch-near"></i>近い</span>
+            <span class="legend-item"><i class="swatch swatch-miss"></i>ズレ</span>
+            <span class="legend-item"><i class="swatch swatch-ref"></i>漏れ</span>
+          </div>
+        </div>
+
+        <div id="tab-side" class="tab-panel is-hidden">
+          <div class="side-by-side">
+            <div class="side-box">
+              <span class="side-label">お手本</span>
+              <canvas id="side-ref" width="480" height="220"></canvas>
+            </div>
+            <div class="side-box">
+              <span class="side-label">あなたの🐏</span>
+              <canvas id="side-user" width="480" height="220"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-card" class="tab-panel is-hidden">
+          <div class="card-preview-wrap">
+            <img id="share-card-preview-img" class="share-card-preview-img" alt="X共有用の比較結果カード画像">
+          </div>
+        </div>
+      </div>
+
+      <div class="metrics-grid">
+        <div class="metric-item">
+          <div class="metric-head"><span>再現度</span><strong id="m-recall">0%</strong></div>
+          <div class="metric-bar"><div id="bar-recall" class="metric-fill"></div></div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-head"><span>正確さ</span><strong id="m-precision">0%</strong></div>
+          <div class="metric-bar"><div id="bar-precision" class="metric-fill"></div></div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-head"><span>バランス</span><strong id="m-balance">0%</strong></div>
+          <div class="metric-bar"><div id="bar-balance" class="metric-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="trivia-box">
+        <span class="trivia-label">豆知識</span>
+        <p id="res-trivia" class="trivia-text"></p>
+      </div>
+
+      <!-- X / Twitter Share Block -->
+      <div class="share-bar">
+        <a id="btn-share-x" class="btn btn-x btn-block" href="https://x.com/intent/tweet" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+          </svg>
+          <span>Xで結果をシェア 🐏</span>
+        </a>
+        <button type="button" id="btn-native-share" class="btn btn-secondary btn-block is-hidden">
+          <span>比較画像つきで共有（スマホ用）</span>
+        </button>
+        <div class="share-sub-row">
+          <button type="button" id="btn-copy-image" class="btn btn-secondary">画像をコピー</button>
+          <button type="button" id="btn-download-image" class="btn btn-secondary">画像を保存</button>
+        </div>
+        <p class="share-tip">画像を保存またはコピーしてXの投稿に添付すると、お手本との比較も見せられます。</p>
+      </div>
+
+      <div class="result-next-row">
+        <button type="button" id="btn-retry" class="btn btn-secondary">もう一度</button>
+        <button type="button" id="btn-next" class="btn btn-primary btn-next">次の羊へ</button>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <p>採点・画像生成はすべて端末内で完結します<br><span class="footer-tag">#世界の羊模写チャレンジ</span></p>
+    </footer>
+  </div>
+
+  <!-- Language Atlas Modal -->
+  <div id="atlas-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="atlas-title">
+    <div class="modal-backdrop" data-close="atlas-modal"></div>
+    <div class="modal-dialog modal-lg">
+      <div class="modal-head">
+        <div>
+          <h2 id="atlas-title">🐏 言語図鑑（全24言語）</h2>
+          <p class="modal-sub">タップでその言語に挑戦できます。</p>
+        </div>
+        <button type="button" class="icon-close" data-close="atlas-modal" aria-label="閉じる">x</button>
+      </div>
+      <div class="atlas-progress-bar">
+        <span id="atlas-progress" class="atlas-progress">0 / 24 挑戦済み</span>
+      </div>
+      <div id="atlas-grid" class="atlas-grid"></div>
+    </div>
+  </div>
+
+  <!-- Zoom Specimen Modal -->
+  <div id="zoom-modal" class="modal is-hidden" role="dialog" aria-modal="true" aria-labelledby="zoom-title">
+    <div class="modal-backdrop" data-close="zoom-modal"></div>
+    <div class="modal-dialog modal-sm">
+      <div class="modal-head">
+        <h2 id="zoom-title">お手本を拡大</h2>
+        <button type="button" class="icon-close" data-close="zoom-modal" aria-label="閉じる">x</button>
+      </div>
+      <div class="zoom-stage">
+        <span id="zoom-word" class="zoom-word">羊</span>
+      </div>
+      <p id="zoom-caption" class="zoom-caption"></p>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast is-hidden" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="scorer.js"></script>
+  <script src="share.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
