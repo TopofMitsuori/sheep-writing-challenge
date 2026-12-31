@@ -652,6 +652,37 @@
       });
     });
 
+    dom.btnShareX.addEventListener("click", async function (ev) {
+      if (!state.lastCardCanvas || !state.currentLang || !state.lastResult) return;
+
+      const isMobile = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+      const fullText = window.SheepShare.buildFullShareText(state.currentLang, state.lastResult);
+
+      // On smartphones supporting Web Share API Level 2 with files, open the
+      // native share sheet with the 1200x675 result PNG directly attached.
+      if (isMobile && navigator.share && navigator.canShare) {
+        ev.preventDefault();
+        const shared = await window.SheepShare.shareViaWebShareIfAvailable(
+          state.lastCardCanvas,
+          "sheep-" + state.currentLang.id + ".png",
+          fullText
+        );
+        if (shared) return;
+        // Fallback to standard X intent if Web Share failed
+        window.open(dom.btnShareX.href, "_blank", "noopener,noreferrer");
+        return;
+      }
+
+      // On desktop / browsers without file-share, copy image automatically so
+      // the user can paste it straight into the X compose window (Ctrl+V).
+      try {
+        await window.SheepShare.copyCanvasImage(state.lastCardCanvas);
+        showToast("画像をコピーしました。Xの投稿画面で貼り付け（Ctrl+V）してください。");
+      } catch (_err) {
+        showToast("「画像を保存」からX投稿画面に添付してください。");
+      }
+    });
+
     dom.btnCopyImage.addEventListener("click", async function () {
       if (!state.lastCardCanvas) return;
       try {
@@ -674,11 +705,11 @@
 
     dom.btnNativeShare.addEventListener("click", async function () {
       if (!state.lastCardCanvas || !state.currentLang || !state.lastResult) return;
-      const text = window.SheepShare.buildSingleTweetText(state.currentLang, state.lastResult);
+      const fullText = window.SheepShare.buildFullShareText(state.currentLang, state.lastResult);
       const ok = await window.SheepShare.shareViaWebShareIfAvailable(
         state.lastCardCanvas,
         "sheep-" + state.currentLang.id + ".png",
-        text
+        fullText
       );
       if (!ok) {
         showToast("Xでシェアボタンまたは画像保存をご利用ください。");
