@@ -240,6 +240,106 @@
   }
 
   /**
+   * For filled color emojis (e.g. 🐏), extracts a fair line-art contour mask
+   * combining outer silhouette boundaries and strong internal color/luminance edges
+   * (horn, face, legs, wool curls) so users are scored on drawing the outline
+   * rather than filling the entire body solid black.
+   */
+  function extractEmojiContourMask(srcCanvas, bbox, targetW, targetH, pad) {
+    const bw = Math.max(1, bbox.maxX - bbox.minX + 1);
+    const bh = Math.max(1, bbox.maxY - bbox.minY + 1);
+    const aspect = bw / bh;
+
+    const availW = targetW - pad * 2;
+    const availH = targetH - pad * 2;
+    const scale = Math.min(availW / bw, availH / bh);
+
+    const dw = Math.max(1, bw * scale);
+    const dh = Math.max(1, bh * scale);
+    const dx = (targetW - dw) * 0.5;
+    const dy = (targetH - dh) * 0.5;
+
+    const norm = document.createElement("canvas");
+    norm.width = targetW;
+    norm.height = targetH;
+    const nctx = norm.getContext("2d", { willReadFrequently: true });
+    nctx.clearRect(0, 0, targetW, targetH);
+    nctx.imageSmoothingEnabled = true;
+    nctx.imageSmoothingQuality = "high";
+    nctx.drawImage(srcCanvas, bbox.minX, bbox.minY, bw, bh, dx, dy, dw, dh);
+
+    const data = nctx.getImageData(0, 0, targetW, targetH).data;
+    const alphaMask = new Uint8Array(targetW * targetH);
+    const luma = new Float32Array(targetW * targetH);
+
+    for (let i = 0; i < alphaMask.length; i++) {
+      const o = i * 4;
+      if (data[o + 3] > 60) {
+        alphaMask[i] = 1;
+      }
+      luma[i] = 0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2];
+    }
+
+    const mask = new Uint8Array(targetW * targetH);
+    let inkCount = 0;
+
+    for (let y = 1; y < targetH - 1; y++) {
+      for (let x = 1; x < targetW - 1; x++) {
+        const idx = y * targetW + x;
+        if (!alphaMask[idx]) continue;
+
+        // Outer silhouette boundary (within 1px of transparency)
+        const isOuterEdge =
+          !alphaMask[idx - 1] ||
+          !alphaMask[idx + 1] ||
+          !alphaMask[idx - targetW] ||
+          !alphaMask[idx + targetW] ||
+          !alphaMask[idx - targetW - 1] ||
+          !alphaMask[idx - targetW + 1] ||
+          !alphaMask[idx + targetW - 1] ||
+          !alphaMask[idx + targetW + 1];
+
+        if (isOuterEdge) {
+          mask[idx] = 1;
+          inkCount++;
+          continue;
+        }
+
+        // Internal detail edge via RGB difference against neighbors (horn/face/wool)
+        const o = idx * 4;
+        const oR = (idx + 1) * 4;
+        const oD = (idx + targetW) * 4;
+        const diffR = Math.abs(data[o] - data[oR]) + Math.abs(data[o + 1] - data[oR + 1]) + Math.abs(data[o + 2] - data[oR + 2]);
+        const diffD = Math.abs(data[o] - data[oD]) + Math.abs(data[o + 1] - data[oD + 1]) + Math.abs(data[o + 2] - data[oD + 2]);
+        const lumaGrad = Math.abs(luma[idx + 1] - luma[idx - 1]) + Math.abs(luma[idx + targetW] - luma[idx - targetW]);
+
+        if (diffR > 95 || diffD > 95 || lumaGrad > 72) {
+          mask[idx] = 1;
+          inkCount++;
+        }
+      }
+    }
+
+    // Fallback: if emoji had very flat colors and yielded too few edge pixels,
+    // use a slightly thicker silhouette border
+    if (inkCount < 40) {
+      for (let i = 0; i < alphaMask.length; i++) {
+        if (alphaMask[i] && !mask[i]) {
+          mask[i] = 1;
+          inkCount++;
+        }
+      }
+    }
+
+    return {
+      mask: mask,
+      inkCount: inkCount,
+      aspect: aspect,
+      drawRect: { x: dx, y: dy, w: dw, h: dh }
+    };
+  }
+
+  /**
    * Computes a color-coded visual diff canvas comparing normalized reference
    * and user masks.
    */
@@ -264,13 +364,13 @@
         d[o + 3] = 240;
       } else if (u && !r) {
         const dist = refDist[i];
-        if (dist <= 3.0) {
+        if (dist <= 2.2) {
           // Very close stroke: warm meadow green
           d[o] = 72;
           d[o + 1] = 152;
           d[o + 2] = 112;
           d[o + 3] = 225;
-        } else if (dist <= 6.2) {
+        } else if (dist <= 4.5) {
           // Slightly drifted: wheat amber
           d[o] = 204;
           d[o + 1] = 148;
@@ -281,14 +381,14 @@
           d[o] = 196;
           d[o + 1] = 72;
           d[o + 2] = 56;
-          d[o + 3] = 210;
+          d[o + 3] = 215;
         }
       } else if (r && !u) {
         // Missed reference: muted blue-slate
         d[o] = 88;
         d[o + 1] = 118;
         d[o + 2] = 156;
-        d[o + 3] = 115;
+        d[o + 3] = 130;
       } else {
         d[o + 3] = 0;
       }
@@ -306,17 +406,17 @@
     return out;
   }
 
-  function rankForScore(score, usedGuide) {
-    if (score >= 92) return { rank: "S+", title: "国宝級の羊飼い", comment: "もはや現地人も目を丸くする再現度です。" };
-    if (score >= 84) return { rank: "S", title: "熟練の羊書家", comment: "筆致のバランスも細部も見事な仕上がりです。" };
-    if (score >= 74) return { rank: "A", title: "筋の良い旅人", comment: "しっかり羊として読める堂々とした一筆です。" };
-    if (score >= 60) return { rank: "B", title: "健闘の見習い", comment: "雰囲気はばっちり。細部のカーブが次の伸びしろ。" };
-    if (score >= 45) return { rank: "C", title: "味のある牧場", comment: "不思議な愛嬌が生まれました。アート寄りです。" };
-    if (score >= 28) return { rank: "D", title: "迷子の子羊", comment: "かなり自由な解釈ですが、羊への愛は感じます。" };
+  function rankForScore(score) {
+    if (score >= 90) return { rank: "S+", title: "国宝級の羊飼い", comment: "もはや芸術品レベルの再現度です。" };
+    if (score >= 82) return { rank: "S", title: "熟練の羊書家", comment: "細部まで丁寧に捉えた見事な仕上がりです。" };
+    if (score >= 72) return { rank: "A", title: "筋の良い旅人", comment: "しっかり羊として読める堂々とした一筆です。" };
+    if (score >= 58) return { rank: "B", title: "健闘の見習い", comment: "雰囲気は良好。細かい輪郭を寄せるとA以上が見えます。" };
+    if (score >= 42) return { rank: "C", title: "味のある牧場", comment: "少しラフですが、独特の愛嬌が出ました。" };
+    if (score >= 26) return { rank: "D", title: "迷子の子羊", comment: "かなり自由なアレンジです。お手本をもう一度よく見よう。" };
     return {
       rank: "E",
-      title: usedGuide ? "脱線した毛玉" : "謎の象形文字",
-      comment: "解読班が緊急招集されました。もう一度挑戦しよう。"
+      title: "謎の象形文字",
+      comment: "解読班が緊急招集されました。気を取り直して再挑戦。"
     };
   }
 
@@ -325,7 +425,7 @@
    */
   function evaluateDrawing(refCanvas, userCanvas, options) {
     const opts = options || {};
-    const usedGuide = Boolean(opts.usedGuide);
+    const isEmoji = Boolean(opts.isEmoji);
 
     const rctx = refCanvas.getContext("2d", { willReadFrequently: true });
     const uctx = userCanvas.getContext("2d", { willReadFrequently: true });
@@ -349,7 +449,9 @@
       };
     }
 
-    const refNorm = normalizeToMask(refCanvas, refBbox, EVAL_W, EVAL_H, EVAL_PAD, 40);
+    const refNorm = isEmoji
+      ? extractEmojiContourMask(refCanvas, refBbox, EVAL_W, EVAL_H, EVAL_PAD)
+      : normalizeToMask(refCanvas, refBbox, EVAL_W, EVAL_H, EVAL_PAD, 40);
     const userNorm = normalizeToMask(userCanvas, userBbox, EVAL_W, EVAL_H, EVAL_PAD, 40);
 
     // Compute cropped showcase canvases for side-by-side cards
@@ -375,9 +477,9 @@
     const refDist = chamferDistance(refNorm.mask, EVAL_W, EVAL_H);
     const userDist = chamferDistance(userNorm.mask, EVAL_W, EVAL_H);
 
-    // Gaussian tolerance sigma: tuned so freehand gets fair, motivating scores
-    // while scribbling or missing major letters clearly drops the score.
-    const sigma = 4.6;
+    // Tighter Gaussian tolerance sigma: creates clear separation between
+    // careful copies (A/S/S+) and rough doodles (C/D/E).
+    const sigma = isEmoji ? 3.8 : 3.2;
     const invTwoSigmaSq = 1 / (2 * sigma * sigma);
 
     let recallSum = 0;
@@ -402,32 +504,32 @@
       ? (2 * recallRaw * precisionRaw) / (recallRaw + precisionRaw)
       : 0;
 
-    // Aspect ratio harmony
+    // Aspect ratio harmony (reduced weight so matching box shape alone cannot inflate score)
     const logArDiff = Math.abs(Math.log(Math.max(0.05, userNorm.aspect) / Math.max(0.05, refNorm.aspect)));
-    const balanceRaw = Math.exp(-Math.pow(logArDiff / 0.58, 2));
+    const balanceRaw = Math.exp(-Math.pow(logArDiff / 0.50, 2));
 
     // Density anti-cheat penalty (detects giant filled blob or tiny dot stroke)
     const densityRatio = userNorm.inkCount / Math.max(1, refNorm.inkCount);
     let densityFactor = 1.0;
     let blobWarning = false;
-    if (densityRatio > 2.6) {
-      densityFactor = Math.max(0.35, 1.0 - (densityRatio - 2.6) * 0.25);
-      blobWarning = densityRatio > 3.6;
-    } else if (densityRatio < 0.28) {
-      densityFactor = Math.max(0.45, densityRatio / 0.28);
+    if (densityRatio > 2.3) {
+      densityFactor = Math.max(0.30, 1.0 - (densityRatio - 2.3) * 0.28);
+      blobWarning = densityRatio > 3.2;
+    } else if (densityRatio < 0.34) {
+      densityFactor = Math.max(0.35, densityRatio / 0.34);
     }
 
-    // Mild curve adjustment so a great trace hits 95-99 and solid freehand hits 70-88
-    let combined = (softF1 * 0.84 + balanceRaw * 0.16) * densityFactor;
+    // Stricter calibration curve so rough drawings drop decisively into C/D/E
+    let combined = (softF1 * 0.92 + balanceRaw * 0.08) * densityFactor;
     combined = Math.min(1, Math.max(0, combined));
-    const curved = Math.pow(combined, 0.90) * 100;
+    const curved = Math.pow(combined, 1.15) * 100;
     const score = Math.round(curved * 10) / 10;
 
     const recall = Math.round(Math.min(100, recallRaw * 100));
     const precision = Math.round(Math.min(100, precisionRaw * 100));
     const balance = Math.round(Math.min(100, balanceRaw * 100));
 
-    const meta = rankForScore(score, usedGuide);
+    const meta = rankForScore(score);
     if (blobWarning) {
       meta.title = "墨まみれの牧場";
       meta.comment = "塗りつぶし気味の判定です。輪郭に沿って線で描くと点数が上がります。";
@@ -444,7 +546,7 @@
       rank: meta.rank,
       title: meta.title,
       comment: meta.comment,
-      usedGuide: usedGuide,
+      usedGuide: false,
       overlayCanvas: overlayCanvas,
       refCropCanvas: refCropCanvas,
       userCropCanvas: userCropCanvas
