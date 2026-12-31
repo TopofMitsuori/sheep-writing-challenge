@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  const HASHTAG = "世界の羊模写チャレンジ";
+  const HASHTAG = "羊書き初め";
   // Set your original X post URL here to automatically quote it on every share.
   // Example: "https://x.com/your_account/status/1234567890123456789"
   const DEFAULT_QUOTE_TWEET_URL = "https://x.com/mi_tomo_11_8/status/2138651452814037149";
