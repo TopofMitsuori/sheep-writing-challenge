@@ -6,8 +6,30 @@
   "use strict";
 
   const HASHTAG = "世界の羊模写チャレンジ";
+  // Set your original X post URL here to automatically quote it on every share.
+  // Example: "https://x.com/your_account/status/1234567890123456789"
+  const DEFAULT_QUOTE_TWEET_URL = "";
   const CARD_W = 1200;
   const CARD_H = 675;
+
+  function validateTweetUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== "string") return "";
+    const trimmed = rawUrl.trim();
+    const m = trimmed.match(/^https:\/\/(?:x|twitter)\.com\/([A-Za-z0-9_]{1,15})\/status\/(\d{1,25})/);
+    if (!m) return "";
+    return "https://x.com/" + m[1] + "/status/" + m[2];
+  }
+
+  function getQuoteTweetUrl() {
+    try {
+      const qtParam = new URLSearchParams(window.location.search).get("qt");
+      const validatedParam = validateTweetUrl(qtParam);
+      if (validatedParam) return validatedParam;
+    } catch (_err) {
+      // Ignore invalid URL search
+    }
+    return validateTweetUrl(DEFAULT_QUOTE_TWEET_URL);
+  }
 
   function drawRoundedRect(ctx, x, y, w, h, r) {
     const rr = Math.min(r, w / 2, h / 2);
@@ -314,6 +336,15 @@
     return lines.join("\n");
   }
 
+  function buildFullShareText(lang, result) {
+    const parts = [buildSingleTweetText(lang, result), "#" + HASHTAG];
+    const pageUrl = buildShareUrl(lang.id);
+    if (pageUrl) parts.push(pageUrl);
+    const quoteUrl = getQuoteTweetUrl();
+    if (quoteUrl) parts.push(quoteUrl);
+    return parts.join("\n");
+  }
+
   function buildTourTweetText(rounds) {
     const total = rounds.reduce(function (acc, r) { return acc + r.result.score; }, 0);
     const avg = rounds.length > 0 ? total / rounds.length : 0;
@@ -324,12 +355,23 @@
   }
 
   function buildIntentUrl(text, langId) {
-    const params = new URLSearchParams();
-    params.set("text", text);
-    params.set("hashtags", HASHTAG);
+    const quoteUrl = getQuoteTweetUrl();
     const pageUrl = buildShareUrl(langId);
-    if (pageUrl) {
-      params.set("url", pageUrl);
+    const params = new URLSearchParams();
+
+    // When a quote tweet URL is configured, put the game link inside text
+    // and set url=quoteUrl so X displays the original post as a Quote Post.
+    if (quoteUrl) {
+      const fullText = pageUrl ? text + "\n" + pageUrl : text;
+      params.set("text", fullText);
+      params.set("hashtags", HASHTAG);
+      params.set("url", quoteUrl);
+    } else {
+      params.set("text", text);
+      params.set("hashtags", HASHTAG);
+      if (pageUrl) {
+        params.set("url", pageUrl);
+      }
     }
     return "https://x.com/intent/tweet?" + params.toString();
   }
@@ -368,7 +410,7 @@
     return blob;
   }
 
-  async function shareViaWebShareIfAvailable(canvas, filename, text) {
+  async function shareViaWebShareIfAvailable(canvas, filename, fullText) {
     if (!navigator.share || !navigator.canShare) {
       return false;
     }
@@ -378,7 +420,7 @@
       if (navigator.canShare({ files: [file] })) {
         await navigator.share({
           title: "🐏 世界の羊 模写チャレンジ",
-          text: text + "\n#" + HASHTAG,
+          text: fullText,
           files: [file]
         });
         return true;
@@ -394,8 +436,11 @@
 
   window.SheepShare = {
     HASHTAG: HASHTAG,
+    DEFAULT_QUOTE_TWEET_URL: DEFAULT_QUOTE_TWEET_URL,
+    getQuoteTweetUrl: getQuoteTweetUrl,
     generateSingleCard: generateSingleCard,
     buildSingleTweetText: buildSingleTweetText,
+    buildFullShareText: buildFullShareText,
     buildIntentUrl: buildIntentUrl,
     copyCanvasImage: copyCanvasImage,
     downloadCanvasImage: downloadCanvasImage,
