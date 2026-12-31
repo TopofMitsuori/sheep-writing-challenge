@@ -1,6 +1,5 @@
 /*
- * Verified "sheep" words across 24 world languages and scripts.
- * No emojis are used in this file.
+ * Verified "sheep" words across 24 world languages + 1 sheep emoji (25 total).
  */
 (function () {
   "use strict";
@@ -418,6 +417,25 @@
       speechLang: "ta-IN",
       strokeHint: "ラスボス級の長さと複雑さ。まずは高さを揃えて、左からテンポ良く骨格を描こう。",
       trivia: "世界最古級の歴史を持つ現用言語のひとつ。「赤みのある羊（செம்-＋மறி＋ஆடு）」が由来の複合語です。"
+    },
+    {
+      id: "emoji",
+      nameJa: "絵文字",
+      nameNative: "Emoji",
+      word: "🐏",
+      isEmoji: true,
+      readingJa: "おひつじ",
+      romanization: "ram",
+      region: "世界共通",
+      scriptName: "Unicode絵文字",
+      difficulty: "hard",
+      dir: "ltr",
+      fontFamily: "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif",
+      googleFontParam: "",
+      speechLang: "ja-JP",
+      speechText: "ひつじ",
+      strokeHint: "モコモコの体の輪郭・くるんと巻いた角・顔・足を線だけで描いてみよう。",
+      trivia: "Unicodeに登録された雄羊（Ram）の絵文字です。端末やOSごとに絵柄が少し違うため、いま表示されている羊の輪郭を真似して採点します。"
     }
   ];
 
